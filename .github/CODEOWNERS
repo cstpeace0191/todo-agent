@@ -1,0 +1,10 @@
+# 에이전트가 만든 PR 도 아래 경로를 건드리면 사람 리뷰어가 반드시 지정된다.
+# <GitHub ID> 를 자신의 ID 로 바꾼다 (예: @cstpeace0191)
+# 브랜치 보호 규칙에서 "Require review from Code Owners" 를 켜면 머지 전에 승인이 필요하다.
+
+*                       @cstpeace0191
+/AGENTS.md              @cstpeace0191
+/CLAUDE.md              @cstpeace0191
+/.github/               @cstpeace0191
+/backend/src/persistence/  @cstpeace0191
+/backend/src/ai/        @cstpeace0191
