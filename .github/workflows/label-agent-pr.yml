@@ -1,0 +1,57 @@
+# PR 을 만든 주체(에이전트)를 판별해 agent:* 라벨을 자동으로 붙인다.
+#   판별 순서: PR 작성자(봇) → 브랜치 접두사 → 커밋 트레일러 → 그 외 human
+#   measure.py 가 이 라벨로 주체별 병합률을 계산한다.
+name: Label agent PR
+
+on:
+  pull_request_target:          # 포크 PR 에도 라벨을 붙이기 위해 (코드는 체크아웃하지 않는다)
+    types: [opened, reopened, synchronize]
+
+permissions:
+  pull-requests: write
+  issues: write
+  contents: read
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const login = (pr.user.login || '').toLowerCase();
+            const branch = pr.head.ref || '';
+
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: pr.number, per_page: 100,
+            });
+            const messages = commits.map(c => c.commit.message.toLowerCase()).join('\n');
+
+            let agent = 'human';
+            if (login.includes('copilot') || branch.startsWith('copilot/')) agent = 'copilot';
+            else if (login.includes('codex') || branch.startsWith('codex/')) agent = 'codex';
+            else if (login.startsWith('claude') || branch.startsWith('claude/')) agent = 'claude';
+            else if (/assisted-by:\s*google antigravity/.test(messages)) agent = 'antigravity';
+            else if (/co-authored-by:\s*claude/.test(messages)) agent = 'claude';
+            else if (/co-authored-by:.*(codex|openai)/.test(messages)) agent = 'codex';
+            else if (/co-authored-by:.*copilot/.test(messages)) agent = 'copilot';
+
+            const label = `agent:${agent}`;
+            const colors = { claude: '7057ff', codex: '1d76db', copilot: '0e8a16', antigravity: 'fbca04', human: 'cccccc' };
+            try {
+              await github.rest.issues.getLabel({ owner: context.repo.owner, repo: context.repo.repo, name: label });
+            } catch {
+              await github.rest.issues.createLabel({ owner: context.repo.owner, repo: context.repo.repo, name: label, color: colors[agent] });
+            }
+
+            // 이미 다른 agent:* 라벨이 붙어 있으면 사람이 붙인 것으로 보고 존중한다
+            const existing = pr.labels.map(l => l.name).filter(n => n.startsWith('agent:'));
+            if (existing.length === 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: pr.number, labels: [label],
+              });
+              core.notice(`PR #${pr.number}: ${label} (author=${login}, branch=${branch})`);
+            } else {
+              core.notice(`PR #${pr.number}: keep ${existing.join(', ')}`);
+            }
