@@ -1,6 +1,8 @@
-import pytest
 from unittest.mock import AsyncMock, patch
-from httpx import AsyncClient, ASGITransport
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
 from src.main import app
 from src.routes.items import get_items
 
@@ -47,7 +49,7 @@ async def test_get_items_passes_search_query():
             response = await ac.get("/api/items", params={"q": "milk"})
 
         assert response.status_code == 200
-        mock_get.assert_called_once_with("milk", None, None)
+        mock_get.assert_called_once_with("milk", None, None, None)
 
 
 @pytest.mark.asyncio
@@ -60,7 +62,41 @@ async def test_get_items_passes_category_and_registered_filters():
             )
 
         assert response.status_code == 200
-        mock_get.assert_called_once_with("x", "work", True)
+        mock_get.assert_called_once_with("x", "work", True, None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("priority", ["high", "medium", "low"])
+async def test_get_items_passes_priority_filter(priority):
+    with patch("src.persistence.get_items", new_callable=AsyncMock, return_value=ITEMS) as mock_get:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            response = await ac.get("/api/items", params={"priority": priority})
+
+        assert response.status_code == 200
+        mock_get.assert_called_once_with(None, None, None, priority)
+
+
+@pytest.mark.asyncio
+async def test_get_items_combines_priority_with_other_filters():
+    with patch("src.persistence.get_items", new_callable=AsyncMock, return_value=ITEMS) as mock_get:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            response = await ac.get(
+                "/api/items",
+                params={"q": "x", "category": "work", "registered": "true", "priority": "high"},
+            )
+
+        assert response.status_code == 200
+        mock_get.assert_called_once_with("x", "work", True, "high")
+
+
+@pytest.mark.asyncio
+async def test_get_items_rejects_unknown_priority():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        response = await ac.get("/api/items", params={"priority": "nope"})
+    assert response.status_code == 422
 
 
 @pytest.mark.asyncio
