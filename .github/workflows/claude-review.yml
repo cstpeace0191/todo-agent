@@ -1,0 +1,53 @@
+# 자동 PR 리뷰 워크플로 (예시)
+#   설치: at wotrking directory, todo-agent 
+#    cp lab03_claude-code-automation\overlay\.github\workflows\claude-review.yml .github/workflows/
+#   PR 이 열리거나 커밋이 추가될 때마다 Claude 가 diff 를 읽고
+#   - 구체적인 문제는 해당 줄에 인라인 코멘트
+#   - 전체 요약은 PR 댓글 1개
+#   로 남긴다. 승인(approve)·머지는 하지 않는다 — 머지는 사람이 한다.
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+    paths:
+      - "backend/**"
+      - "client/src/**"
+
+jobs:
+  review:
+    # draft PR 은 건너뛰고, Ready for review 가 되면 리뷰한다
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          track_progress: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            이 PR 을 리뷰해줘. CLAUDE.md(또는 AGENTS.md)의 규칙을 기준으로 삼는다.
+            중점:
+            - 버그·경계값: 잘못된 입력이 422 로 거절되는지, 404 처리, None 처리
+            - 테스트: 새 동작마다 테스트가 있는지, 테스트가 실제로 그 동작을 검증하는지
+            - 저장소: sqlite.py 와 postgres.py 가 함께 바뀌었는지
+            - 보안: SQL 문자열 결합, 비밀 값 노출, AI 프롬프트 인젝션 위험
+            - 범위: 이슈와 관련 없는 변경이 섞였는지
+
+            심각도를 [P0]/[P1]/[P2] 로 붙인다. 사소한 스타일 지적은 하지 않는다.
+            구체적인 줄의 문제는 mcp__github_inline_comment__create_inline_comment 로 인라인 코멘트를 남기고,
+            전체 요약(좋은 점 1줄 + 문제 목록)은 `gh pr comment` 로 한 번만 남긴다.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
