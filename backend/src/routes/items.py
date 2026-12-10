@@ -2,7 +2,7 @@ import uuid
 import datetime
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from ..models import Briefing, BriefingRequest, BulkDelete, BulkDeleteResult, Category, CategoryCount, Item, ItemCreate, ItemUpdate, valid_date
+from ..models import Briefing, BriefingRequest, BulkDelete, BulkDeleteResult, Category, CategoryCount, Item, ItemCreate, ItemUpdate, Priority, valid_date
 from .. import persistence as db
 from .. import ai
 
@@ -15,14 +15,16 @@ async def get_items(
     q: Optional[str] = None,
     category: Optional[Category] = None,
     registered: Optional[bool] = None,
+    priority: Optional[Priority] = None,
 ):
     """할 일 목록 조회.
 
     - q: 이름에 q 가 포함된 항목만 (대소문자 무시)
     - category: 해당 분류의 항목만
     - registered: true 면 등록된 항목, false 면 미등록(작업 중) 항목만
+    - priority: 해당 우선순위(high/medium/low)의 항목만
     """
-    items = await db.get_items(q, category, registered)
+    items = await db.get_items(q, category, registered, priority)
     return items
 
 

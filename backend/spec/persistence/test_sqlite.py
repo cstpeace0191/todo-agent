@@ -1,6 +1,8 @@
 import os
+
 import pytest
 import pytest_asyncio
+
 from src.persistence import sqlite as db
 
 LOCATION = os.getenv("SQLITE_DB_LOCATION", "/etc/todos/todo.db")
@@ -157,6 +159,24 @@ async def test_it_filters_by_registered_and_category():
     # 분류 선택 + 키워드 + 등록 여부 조합
     assert [i["id"] for i in await db.get_items("a", "work", True)] == ["1"]
     assert await db.get_items("a", "study", True) == []
+
+
+@pytest.mark.asyncio
+async def test_it_filters_by_priority():
+    await db.init()
+    await db.store_item({**ITEM, "id": "1", "name": "A", "category": "work", "priority": "high", "registered": True})
+    await db.store_item({**ITEM, "id": "2", "name": "B", "category": "work", "priority": "low", "registered": True})
+    await db.store_item({**ITEM, "id": "3", "name": "C", "category": "study", "priority": "high", "registered": False})
+    await db.store_item({**ITEM, "id": "4", "name": "D", "category": "work", "priority": None, "registered": True})
+
+    assert {i["id"] for i in await db.get_items(priority="high")} == {"1", "3"}
+    assert {i["id"] for i in await db.get_items(priority="low")} == {"2"}
+    assert await db.get_items(priority="medium") == []
+    # 미지정이면 우선순위 없는 항목까지 전부
+    assert len(await db.get_items()) == 4
+    # 다른 필터와 AND 로 결합
+    assert [i["id"] for i in await db.get_items("a", "work", True, "high")] == ["1"]
+    assert await db.get_items("a", "work", True, "low") == []
 
 
 @pytest.mark.asyncio

@@ -75,6 +75,7 @@ async def get_items(
     search: Optional[str] = None,
     category: Optional[str] = None,
     registered: Optional[bool] = None,
+    priority: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     global _db
     if _db is None:
@@ -92,6 +93,9 @@ async def get_items(
     if registered is not None:
         conditions.append("COALESCE(registered, 0) = ?")
         params.append(1 if registered else 0)
+    if priority:
+        conditions.append("priority = ?")
+        params.append(priority)
     query = f"SELECT {COLUMNS} FROM todo_items"
     if conditions:
         query += " WHERE " + " AND ".join(conditions) + " ORDER BY name"
