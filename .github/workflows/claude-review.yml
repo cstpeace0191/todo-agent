@@ -1,6 +1,6 @@
 # 자동 PR 리뷰 워크플로 (예시)
 #   설치: at wotrking directory, todo-agent 
-#    cp lab03_claude-code-automation\overlay\.github\workflows\claude-review.yml .github/workflows/
+##    cp lab03_claude-code-automation\overlay\.github\workflows\claude-review.yml .github/workflows/
 #   PR 이 열리거나 커밋이 추가될 때마다 Claude 가 diff 를 읽고
 #   - 구체적인 문제는 해당 줄에 인라인 코멘트
 #   - 전체 요약은 PR 댓글 1개
