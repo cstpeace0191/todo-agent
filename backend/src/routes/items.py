@@ -8,6 +8,8 @@ from .. import ai
 
 router = APIRouter(tags=["items"])
 
+ITEM_NOT_FOUND = "Item not found"
+
 
 @router.get("/api/items", response_model=List[Item])
 @router.get("/items", response_model=List[Item], include_in_schema=False)
@@ -92,7 +94,7 @@ async def add_item(payload: ItemCreate):
 async def update_item(item_id: str, payload: ItemUpdate):
     existing_item = await db.get_item(item_id)
     if not existing_item:
-        raise HTTPException(status_code=404, detail="Item not found")
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
 
     # due_date/due_time: None 이면 유지, "" 이면 삭제, 값이면 변경. 날짜를 지우면 시간도 지운다.
     due_date = existing_item.get("due_date")
@@ -123,7 +125,7 @@ async def classify_existing_item(item_id: str, today: Optional[str] = None):
     """기존 할 일을 ADK 에이전트로 다시 분류한다 (분류 전 항목, 이름 변경 후 등)."""
     existing_item = await db.get_item(item_id)
     if not existing_item:
-        raise HTTPException(status_code=404, detail="Item not found")
+        raise HTTPException(status_code=404, detail=ITEM_NOT_FOUND)
 
     if not ai.is_enabled():
         raise HTTPException(
